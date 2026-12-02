@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Tatheer Graphics & Computers | TG Online Services</title>
+<meta name="description" content="Online digital services in Pakistan: job applications, admissions, graphic designing and computer services."/>
+<style>
+/* SECTION 03: CSS Design System */
+:root{--navy:#052448;--royal:#075CA8;--gold:#FFCC00;--bg:#F5F7FA;--text:#0F172A;--muted:#64748B;--ok:#16A34A;--err:#DC2626;--warn:#F59E0B}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,"Noto Nastaliq Urdu",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+[dir=rtl] body{font-family:"Noto Nastaliq Urdu",Poppins,sans-serif}
+.topbar{background:var(--gold);color:var(--navy);font-size:13px;padding:6px 16px;text-align:center;font-weight:600}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:10;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header nav{display:flex;flex-wrap:wrap;gap:4px}
+header nav a{color:#fff;text-decoration:none;padding:4px 8px;font-size:14px;border-radius:6px}
+header nav a:hover{color:var(--gold)}
+.brand{font-weight:700;color:#fff;text-decoration:none}
+main{max-width:1100px;margin:0 auto;padding:24px 16px;min-height:70vh}
+h1,h2,h3{color:var(--navy)}
+.hero{background:linear-gradient(135deg,var(--navy),var(--royal));color:#fff;padding:36px 24px;border-radius:14px}
+.hero h1,.hero h2{color:#fff}
+.urdu{font-family:"Noto Nastaliq Urdu",serif;font-size:1.35em;direction:rtl;line-height:2}
+.btn{display:inline-block;background:var(--gold);color:var(--navy);border:0;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;text-decoration:none;margin:4px;font:inherit;font-weight:600}
+.btn.alt{background:var(--royal);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:16px}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(5,36,72,.08);margin-bottom:16px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #CBD5E1;border-radius:8px;margin:6px 0 12px;font:inherit}
+input[type=checkbox]{width:auto}
+label{font-size:14px;color:var(--muted);display:block}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid #E2E8F0;text-align:start}
+.badge{padding:3px 8px;border-radius:99px;font-size:12px;background:#E2E8F0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:99;max-width:90%}
+footer{background:var(--navy);color:#fff;text-align:center;padding:18px;font-size:13px}
+footer a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="topbar" id="topbar"></div>
+<header>
+  <a class="brand" href="#/home">TG · Tatheer Graphics &amp; Computers</a>
+  <nav id="nav"></nav>
+  <button class="btn alt" data-act="lang">اردو / EN</button>
+</header>
+<main id="app"></main>
+<footer id="footer"></footer>
+<div id="toast"></div>
+
+<script type="module">
+/* SECTION 02: Firebase Configuration (SDK imports and config) */
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendEmailVerification,sendPasswordResetEmail,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,collection,addDoc,getDocs,query,where,orderBy,limit,onSnapshot,serverTimestamp,updateDoc,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+// Paste your Firebase web app config here (Firebase console > Project settings > Your apps).
+// These values are public identifiers, not secrets. Security is enforced by Firestore/Storage rules.
+const FIREBASE_CONFIG={apiKey:"",authDomain:"",projectId:"",storageBucket:"",appId:""};
+
+/* SECTION 01: Global Configuration */
+const BIZ={en:"Tatheer Graphics & Computers",ur:"تطہیر گرافکس اینڈ کمپیوٹرز",cur:"Rs."};
+const T={
+  en:{home:"Home",services:"Services",jobs:"Latest Jobs",admissions:"Admissions",track:"Track Order",about:"About Us",contact:"Contact Us",login:"Login",register:"Register",dashboard:"My Dashboard",admin:"Admin",logout:"Logout",order:"Order Now",submitted:"Order submitted",tagline:"Your Trusted Online Digital Services Center — Get Everything Done From Home."},
+  ur:{home:"ہوم",services:"خدمات",jobs:"تازہ ملازمتیں",admissions:"داخلے",track:"آرڈر ٹریک کریں",about:"ہمارے بارے میں",contact:"رابطہ",login:"لاگ ان",register:"رجسٹر",dashboard:"میرا ڈیش بورڈ",admin:"ایڈمن",logout:"لاگ آؤٹ",order:"ابھی آرڈر کریں",submitted:"آرڈر جمع ہو گیا",tagline:"اب دکانوں کے چکر لگانے کی ضرورت نہیں، سارا کام گھر بیٹھے کروائیں۔"}
+};
+let lang=localStorage.getItem("tg_lang")||"en";
+
+// Development-only sample services. Replace via admin panel. Prices are NOT real business prices.
+const DEMO=[
+  {id:"gov-job-app",en:"Government Job Applications",ur:"سرکاری ملازمت درخواستیں",desc:"Online application assistance for government job advertisements.",price:500,time:"2–3 days",visible:true},
+  {id:"aiou-adm",en:"AIOU Admissions",ur:"علامہ اقبال اوپن یونیورسٹی داخلہ",desc:"Admission form assistance for AIOU programs.",price:800,time:"2 days",visible:true},
+  {id:"logo",en:"Logo Designing",ur:"لوگو ڈیزائننگ",desc:"Professional logo concepts for your brand.",price:3000,time:"3–5 days",visible:true},
+  {id:"cv",en:"Professional CV & Resume",ur:"پروفیشنل سی وی",desc:"Modern CV designed for job applications.",price:1000,time:"1–2 days",visible:true},
+  {id:"pdf-word",en:"PDF to Word Conversion",ur:"پی ڈی ایف سے ورڈ",desc:"Accurate document conversion.",price:300,time:"Same day",visible:true}
+];
+
+/* SECTION 02 (cont.): Firebase initialisation */
+const fbReady=!!FIREBASE_CONFIG.apiKey;
+let auth=null,db=null,fx=null,user=null,isAdmin=false,services=DEMO,unsubs=[],afterRender=null;
+let settings={whatsapp:"",email:"",jazzcashNumber:"",jazzcashName:""};
+if(fbReady){
+  const fa=initializeApp(FIREBASE_CONFIG);
+  auth=getAuth(fa);db=getFirestore(fa);
+  onSnapshot(collection(db,"services"),s=>{if(!s.empty){services=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.visible!==false);route();}},()=>{});
+  getDoc(doc(db,"settings","public")).then(d=>{if(d.exists())settings={...settings,...d.data()};route();}).catch(()=>{});
+  onAuthStateChanged(auth,async u=>{user=u;isAdmin=u?((await u.getIdTokenResult()).claims.admin===true):false;route();});
+}
+
+const setupNote=`<div class="card" style="border-left:4px solid var(--warn)">Firebase is not configured yet. Paste your config in SECTION 02. Sample data is shown.</div>`;
+
+/* Helpers */
+const $=(s)=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>`${BIZ.cur} ${Number(n||0).toLocaleString("en-PK")}`;
+const nm=s=>(lang==="ur"&&s.ur)?s.ur:s.en;
+function toast(m,t="ok"){const el=$("#toast");el.textContent=m;el.style.background=t==="err"?"var(--err)":"var(--navy)";el.style.display="block";clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",3500);}
+
+/* SECTION 04: Public Website (navigation, routing, pages) */
+function nav(){
+  const items=[["home","#/home"],["services","#/services"],["jobs","#/jobs"],["admissions","#/admissions"],["track","#/track"],["about","#/about"],["contact","#/contact"]];
+  let h=items.map(([k,u])=>`<a href="${u}">${T[lang][k]}</a>`).join("");
+  h+=user?`<a href="#/dashboard">${T[lang].dashboard}</a>${isAdmin?`<a href="#/admin">${T[lang].admin}</a>`:""}<a href="#" data-act="logout">${T[lang].logout}</a>`
+         :`<a href="#/login">${T[lang].login}</a><a href="#/register">${T[lang].register}</a>`;
+  $("#nav").innerHTML=h;
+}
+function svcGrid(list){
+  if(!list.length)return `<div class="card">No services published yet.</div>`;
+  return `<div class="grid">${list.map(s=>`<div class="card"><h3>${esc(nm(s))}</h3><p class="urdu" style="font-size:1em">${esc(s.ur||"")}</p><p>${esc(s.desc||"")}</p><p><b>${money(s.price)}</b> · ${esc(s.time||"")}</p><a class="btn" href="#/dashboard/order/${esc(s.id)}">${T[lang].order}</a></div>`).join("")}</div>`;
+}
+function home(){
+  const wa=settings.whatsapp?`https://wa.me/${settings.whatsapp.replace(/\D/g,"")}`:"#/contact";
+  return `<section class="hero"><p class="urdu">${T.ur.tagline}</p><h1>${BIZ.en}</h1><p>${T[lang].tagline}</p>
+  <a class="btn" href="#/services">Explore Services</a><a class="btn alt" href="#/register">Apply Online</a>
+  <a class="btn alt" href="${wa}" target="_blank" rel="noopener">WhatsApp</a><a class="btn alt" href="#/track">Track Order</a></section>
+  <h2 style="margin-top:24px">Our Services</h2>${svcGrid(services.slice(0,6))}`;
+}
+function servicesPage(){return `<h2>Services</h2>${svcGrid(services)}`;}
+async function listPage(col,title){
+  let items=[];
+  if(fbReady){try{items=(await getDocs(query(collection(db,col),where("published","==",true)))).docs.map(d=>({id:d.id,...d.data()}));}catch(e){toast("Could not load: "+e.message,"err");}}
+  const today=new Date().toISOString().slice(0,10);
+  const open=items.filter(i=>!i.deadline||i.deadline>=today);
+  return `<h2>${title}</h2>`+(open.length
+    ?`<div class="grid">${open.map(i=>`<div class="card"><h3>${esc(i.title)}</h3><p>${esc(i.org||"")}</p><p>Deadline: ${esc(i.deadline||"—")}</p><p><b>Service charges: ${money(i.serviceFee)}</b></p>${i.officialLink?`<p><a href="${esc(i.officialLink)}" target="_blank" rel="noopener">Official source</a></p>`:""}<a class="btn" href="#/dashboard/order/${esc(i.serviceId||"")}">Apply Through Us</a></div>`).join("")}</div>`
+    :`<div class="card">No open listings yet. Only verified, published listings appear here. This platform is an independent application assistance service, not a government recruitment authority.</div>`);
+}
+function track(){
+  return `<h2>Track Order</h2><form class="card" data-form="track"><label>Order ID</label><input name="id" placeholder="TG-2026-000001" required><button class="btn">Track</button></form><div id="trackOut"></div>`;
+}
+function about(){
+  return `<h2>${T[lang].about}</h2><div class="card"><p>${BIZ.en} is a 100% online digital services business in Pakistan. We help with job applications, admissions, graphic designing and computer services, so you can get things done from home.</p><p>Mission, vision, values and CEO message are managed by the administrator and will appear here once published.</p></div>`;
+}
+function contact(){
+  return `<h2>${T[lang].contact}</h2><div class="card"><p>WhatsApp: <b>${esc(settings.whatsapp||"Not configured yet")}</b></p><p>Email: <b>${esc(settings.email||"Not configured yet")}</b></p>
+  <form data-form="contact"><label>Full name</label><input name="name" required><label>Email</label><input name="email" type="email" required><label>Message</label><textarea name="message" rows="4" required minlength="10"></textarea><button class="btn">Send Message</button></form></div>`;
+}
+
+/* SECTION 05: Authentication */
+function login(){
+  return `<div class="card" style="max-width:420px;margin:auto"><h2>${T[lang].login}</h2><form data-form="login"><label>Email</label><input name="email" type="email" required><label>Password</label><input name="password" type="password" required minlength="6"><button class="btn">${T[lang].login}</button> <a href="#" data-act="reset">Forgot password?</a></form><p>New customer? <a href="#/register">${T[lang].register}</a></p></div>`;
+}
+function register(){
+  return `<div class="card" style="max-width:460px;margin:auto"><h2>${T[lang].register}</h2><form data-form="register">
+  <label>Full name</label><input name="fullname" required minlength="3">
+  <label>Email</label><input name="email" type="email" required>
+  <label>Mobile (Pakistan)</label><input name="mobile" required pattern="(\\+92|0)3[0-9]{9}" placeholder="03001234567">
+  <label>Password (min 8)</label><input name="password" type="password" required minlength="8">
+  <label>Confirm password</label><input name="confirm" type="password" required minlength="8">
+  <label><input type="checkbox" name="consent" required> I accept the Terms and Privacy Policy.</label>
+  <button class="btn">${T[lang].register}</button></form><p style="font-size:13px;color:var(--muted)">We never ask for passwords, MPINs or OTPs. CNIC is not collected at registration.</p></div>`;
+}
+
+/* SECTION 06: Customer Panel */
+function dashboard(parts){
+  if(!user){location.hash="#/login";return "";}
+  if(parts[0]==="order")return orderForm(parts[1]);
+  afterRender=()=>{
+    if(!fbReady)return;
+    unsubs.push(onSnapshot(query(collection(db,"orders"),where("customerId","==",user.uid),orderBy("createdAt","desc")),s=>{
+      const rows=s.docs.map(d=>({id:d.id,...d.data()}));
+      $("#ordersBody").innerHTML=rows.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.serviceName)}</td><td>${money(o.total)}</td><td><span class="badge">${esc(o.paymentStatus)}</span></td><td>${esc(o.status)}</td><td>${o.paymentStatus==="Awaiting Payment"?`<a href="#/pay/${esc(o.id)}">Pay</a>`:""}</td></tr>`).join("")||`<tr><td colspan="6">No orders yet.</td></tr>`;
+      $("#stTotal").textContent=rows.length;
+      $("#stPending").textContent=rows.filter(o=>!["Completed","Delivered","Cancelled","Refunded"].includes(o.status)).length;
+      $("#stDone").textContent=rows.filter(o=>["Completed","Delivered"].includes(o.status)).length;
+    },()=>toast("Could not load orders","err")));
+  };
+  return `<h2>${T[lang].dashboard}</h2><p>Welcome, <b>${esc(user.displayName||user.email)}</b>${user.emailVerified?"":" · <span style='color:var(--warn)'>Please verify your email</span>"}</p>
+  <div class="grid"><div class="card">Total orders<h2 id="stTotal">0</h2></div><div class="card">Active<h2 id="stPending">0</h2></div><div class="card">Completed<h2 id="stDone">0</h2></div></div>
+  <p><a class="btn" href="#/services">New Order</a> <a class="btn alt" href="#/track">Track Order</a></p>
+  <h3>My Orders</h3><div style="overflow-x:auto"><table><thead><tr><th>Order ID</th><th>Service</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead><tbody id="ordersBody"></tbody></table></div>`;
+}
+function orderForm(id){
+  const s=services.find(x=>x.id===id);
+  if(!s)return `<div class="card">Please choose a service from <a href="#/services">Services</a>.</div>`;
+  return `<h2>${esc(nm(s))}</h2><div class="card"><p>Starting price: <b>${money(s.price)}</b> <small>(final amount is calculated and verified by the server)</small></p>
+  <form data-form="order" data-sid="${esc(id)}"><label>Describe your requirement and details</label><textarea name="details" rows="4" required minlength="10"></textarea>
+  <label><input type="checkbox" name="terms" required> I accept the service terms. I understand this is an independent application assistance service.</label>
+  <button class="btn">Submit Order</button></form></div>`;
+}
+async function pay(parts){
+  const id=parts[0];
+  if(!user){location.hash="#/login";return "";}
+  let total="";
+  if(fbReady){const d=await getDoc(doc(db,"orders",id));total=d.exists()?money(d.data().total):"";}
+  return `<h2>Payment · ${esc(id)}</h2><div class="card"><p>Amount to transfer: <b>${total||"—"}</b></p>
+  <p>JazzCash account: <b>${esc(settings.jazzcashNumber||"Not configured yet. Contact support.")}</b> ${settings.jazzcashNumber?`<button class="btn alt" data-act="copy">Copy</button>`:""}</p>
+  <p>Account holder: <b>${esc(settings.jazzcashName||"—")}</b></p>
+  <p>Transfer the exact amount from your own JazzCash app, then enter the transaction ID below. We never ask for your MPIN or OTP.</p>
+  <form data-form="pay" data-oid="${esc(id)}"><label>JazzCash Transaction ID</label><input name="txn" required minlength="6" maxlength="30"><button class="btn">Submit Payment Reference</button></form></div>`;
+}
+
+/* SECTION 07: Admin Panel (client UI only; access enforced by custom claims + rules + Cloud Functions) */
+function admin(){
+  if(!isAdmin)return `<div class="card">Administrator access only.</div>`;
+  afterRender=()=>{
+    if(!fbReady)return;
+    unsubs.push(onSnapshot(query(collection(db,"orders"),where("paymentStatus","==","Under Review"),limit(100)),s=>{
+      const rows=s.docs.map(d=>({id:d.id,...d.data()}));
+      $("#aPend").textContent=rows.length;
+      $("#aBody").innerHTML=rows.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.customerName||"")}</td><td>${esc(o.transactionId||"")}</td><td>${money(o.total)}</td>
+      <td><button class="btn" data-act="verify" data-id="${esc(o.id)}" data-dec="approve">Approve</button> <button class="btn alt" data-act="verify" data-id="${esc(o.id)}" data-dec="reject">Reject</button></td></tr>`).join("")||`<tr><td colspan="5">No payments awaiting verification.</td></tr>`;
+    }));
+  };
+  return `<h2>${T[lang].admin} Dashboard</h2><p>Verify the actual transaction in the JazzCash account before approving. Screenshots alone are never approval.</p>
+  <div class="grid"><div class="card">Payments awaiting review<h2 id="aPend">0</h2></div></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Order</th><th>Customer</th><th>Txn ID</th><th>Amount</th><th>Action</th></tr></thead><tbody id="aBody"></tbody></table></div>`;
+}
+
+/* SECTION 08-10: Services, Jobs, Admissions, Orders (routing for listings) */
+const PAGES={
+  home:()=>home(),
+  services:()=>servicesPage(),
+  jobs:()=>listPage("jobs","Latest Government & Private Jobs"),
+  admissions:()=>listPage("admissions","University & College Admissions"),
+  track:()=>track(),
+  about:()=>about(),
+  contact:()=>contact(),
+  login:()=>login(),
+  register:()=>register(),
+  dashboard:(p)=>dashboard(p),
+  pay:(p)=>pay(p),
+  admin:()=>admin()
+};
+
+/* SECTION 17 (routing core): Application Initialization */
+async function route(){
+  unsubs.forEach(f=>f());unsubs=[];afterRender=null;
+  nav();
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==="ur"?"rtl":"ltr";
+  $("#topbar").textContent=`WhatsApp: ${settings.whatsapp||"—"} · ${settings.email||""} · Online orders 24/7`;
+  $("#footer").innerHTML=`<p>© ${new Date().getFullYear()} ${BIZ.en}. An independent digital application assistance service.</p><p><a href="#/about">About</a></p>`;
+  const [p,...rest]=(location.hash.slice(2)||"home").split("/");
+  const html=await(PAGES[p]||PAGES.home)(rest);
+  $("#app").innerHTML=(fbReady?"":setupNote)+html;
+  afterRender?.();
+}
+
+/* SECTION 05-06 handlers: forms */
+const forms={
+  async login(f){await signInWithEmailAndPassword(auth,f.email.value.trim(),f.password.value);toast("Welcome back");location.hash="#/dashboard";},
+  async register(f){
+    if(f.password.value!==f.confirm.value)throw new Error("Passwords do not match");
+    const name=f.fullname.value.trim();
+    const c=await createUserWithEmailAndPassword(auth,f.email.value.trim(),f.password.value);
+    await updateProfile(c.user,{displayName:name});
+    await setDoc(doc(db,"users",c.user.uid),{name,email:f.email.value.trim(),mobile:f.mobile.value.trim(),role:"customer",language:lang,createdAt:serverTimestamp()});
+    await sendEmailVerification(c.user);
+    await signOut(auth);
+    toast("Account created. Verify your email, then log in.");
+    location.hash="#/login";
+  },
+  async order(f){
+    const s=services.find(x=>x.id===f.dataset.sid);
+    if(!s)throw new Error("Service not found");
+    const id="TG-"+new Date().getFullYear()+"-"+doc(collection(db,"orders")).id.slice(0,6).toUpperCase();
+    await setDoc(doc(db,"orders",id),{orderId:id,customerId:user.uid,customerName:user.displayName||"",customerEmail:user.email||"",serviceId:s.id,serviceName:nm(s),details:f.details.value.trim(),total:Number(s.price),status:"Order Submitted",paymentStatus:"Awaiting Payment",createdAt:serverTimestamp()});
+    toast(T[lang].submitted);
+    location.hash="#/pay/"+id;
+  },
+  async pay(f){
+    const txn=f.txn.value.trim(), oid=f.dataset.oid;
+    const b=writeBatch(db);
+    b.set(doc(db,"payment_references",txn),{orderId:oid,customerId:user.uid,createdAt:serverTimestamp()});
+    b.update(doc(db,"orders",oid),{paymentStatus:"Under Review",transactionId:txn,txnSubmittedAt:serverTimestamp()});
+    await b.commit();
+    toast("Payment reference submitted for review");
+    location.hash="#/dashboard";
+  },
+  async track(f){
+    if(!user)return toast("Please log in first","err");
+    const d=await getDoc(doc(db,"orders",f.id.value.trim()));
+    $("#trackOut").innerHTML=d.exists()&&d.data().customerId===user.uid
+      ?`<div class="card"><p>Status: <b>${esc(d.data().status)}</b></p><p>Payment: <span class="badge">${esc(d.data().paymentStatus)}</span></p></div>`
+      :`<div class="card">Order not found on your account.</div>`;
+  },
+  async contact(f){
+    await addDoc(collection(db,"contact_messages"),{name:f.name.value.trim(),email:f.email.value.trim(),message:f.message.value.trim(),status:"new",createdAt:serverTimestamp()});
+    f.reset();toast("Message sent. We will reply soon.");
+  }
+};
+
+document.addEventListener("submit",async e=>{
+  const f=e.target;const h=forms[f.dataset.form];
+  if(!h)return;e.preventDefault();
+  if(!fbReady)return toast("Firebase is not configured yet","err");
+  try{await h(f);}catch(err){toast(err.message||"Something went wrong","err");}
+});
+
+document.addEventListener("click",async e=>{
+  const a=e.target.closest("[data-act]");if(!a)return;
+  e.preventDefault();const act=a.dataset.act;
+  try{
+    if(act==="lang"){lang=lang==="en"?"ur":"en";localStorage.setItem("tg_lang",lang);route();}
+    else if(act==="logout"){if(auth)await signOut(auth);location.hash="#/home";}
+    else if(act==="reset"){const em=prompt("Enter your account email");if(em&&auth){await sendPasswordResetEmail(auth,em.trim());}toast("If the account exists, a reset email has been sent.");}
+    else if(act==="copy"){await navigator.clipboard.writeText(settings.jazzcashNumber||"");toast("Account number copied");}
+    else if(act==="verify"){
+      const dec=a.dataset.dec;
+      const reason=dec==="reject"?(prompt("Reason for rejection?")||""):"";
+      if(dec==="reject"&&!reason)return;
+      await updateDoc(doc(db,"orders",a.dataset.id),dec==="approve"
+        ?{paymentStatus:"Verified",status:"Processing",verifiedAt:serverTimestamp()}
+        :{paymentStatus:"Rejected",rejectReason:reason,verifiedAt:serverTimestamp()});
+      toast("Payment "+dec+"d");
+    }
+  }catch(err){toast(err.message||"Action failed","err");}
+});
+
+window.addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>
